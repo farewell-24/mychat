@@ -1,0 +1,2343 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#eef2fa">
+<title>多人聊天室 · 在线版</title>
+<meta name="description" content="免费在线多人聊天室，无需安装，打开网页即可多人实时聊天，支持管理员、私聊、禁言、公告。">
+<style>
+  /* ============================================================
+     基础变量 & 主题
+     ============================================================ */
+  :root {
+    --font: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --bg: #eef2fa;
+    --surface: #ffffff;
+    --surface-2: #f4f6fb;
+    --surface-3: #e9edf6;
+    --text: #101828;
+    --text-2: #475467;
+    --text-3: #98a2b3;
+    --border: #e4e9f2;
+    --border-strong: #d5dce8;
+    --accent: #4f46e5;
+    --accent-2: #6366f1;
+    --accent-soft: #eef2ff;
+    --accent-text: #4338ca;
+    --bubble-them: #ffffff;
+    --bubble-them-text: #1d2939;
+    --prv-soft: #f5f0ff;
+    --prv-border: #ddd0ff;
+    --prv-text: #6d28d9;
+    --danger: #e5484d;
+    --danger-soft: #fff0f0;
+    --warn: #f59e0b;
+    --warn-soft: #fff7e6;
+    --ok: #12b76a;
+    --shadow-sm: 0 1px 2px rgba(16,24,40,.06);
+    --shadow-md: 0 8px 24px rgba(16,24,40,.08);
+    --shadow-lg: 0 24px 64px rgba(16,24,40,.14);
+    --sidebar-bg: linear-gradient(180deg, #171e35 0%, #10162a 100%);
+    --sidebar-text: #cbd5e1;
+    --sidebar-muted: #7c89a6;
+    --sidebar-hover: rgba(255,255,255,.07);
+    --sidebar-active: rgba(99,102,241,.28);
+    --app-h: 100vh;
+  }
+  [data-theme="dark"] {
+    --bg: #0a0f1c;
+    --surface: #131a2b;
+    --surface-2: #0f1524;
+    --surface-3: #1b2438;
+    --text: #e7ecf5;
+    --text-2: #a7b3c8;
+    --text-3: #6f7d95;
+    --border: #222d44;
+    --border-strong: #2f3d59;
+    --accent: #6366f1;
+    --accent-2: #818cf8;
+    --accent-soft: rgba(99,102,241,.16);
+    --accent-text: #c7d2fe;
+    --bubble-them: #1a2337;
+    --bubble-them-text: #e7ecf5;
+    --prv-soft: rgba(139,92,246,.14);
+    --prv-border: rgba(167,139,250,.35);
+    --prv-text: #c4b5fd;
+    --danger: #f2555a;
+    --danger-soft: rgba(229,72,77,.14);
+    --warn-soft: rgba(245,158,11,.14);
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.3);
+    --shadow-md: 0 10px 28px rgba(0,0,0,.35);
+    --shadow-lg: 0 28px 70px rgba(0,0,0,.5);
+    --sidebar-bg: linear-gradient(180deg, #0d1426 0%, #0a101e 100%);
+    color-scheme: dark;
+  }
+
+  /* ============================================================
+     重置 & 全局
+     ============================================================ */
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { height: 100%; -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, input, textarea { font-family: inherit; }
+  button { -webkit-tap-highlight-color: transparent; }
+  svg { display: block; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input:focus-visible, textarea:focus-visible { outline: none; }
+  ::selection { background: rgba(99,102,241,.25); }
+
+  /* 滚动条 */
+  .messages, .user-list, .emoji-panel, .modal-card {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  .messages::-webkit-scrollbar, .user-list::-webkit-scrollbar,
+  .emoji-panel::-webkit-scrollbar, .modal-card::-webkit-scrollbar { width: 6px; height: 6px; }
+  .messages::-webkit-scrollbar-thumb, .user-list::-webkit-scrollbar-thumb,
+  .emoji-panel::-webkit-scrollbar-thumb, .modal-card::-webkit-scrollbar-thumb {
+    background: rgba(100,116,139,.35); border-radius: 8px;
+  }
+  .sidebar .user-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.16); }
+
+  /* ============================================================
+     登录页
+     ============================================================ */
+  .login-page {
+    position: relative;
+    height: var(--app-h);
+    overflow-y: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+    background:
+      radial-gradient(900px 520px at 8% -10%, rgba(99,102,241,.30), transparent 60%),
+      radial-gradient(820px 520px at 100% 0%, rgba(14,165,233,.22), transparent 55%),
+      radial-gradient(760px 520px at 50% 112%, rgba(168,85,247,.20), transparent 62%),
+      var(--bg);
+  }
+  .login-page::before {
+    content: "";
+    position: fixed; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(100,116,139,.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(100,116,139,.07) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 40%, #000 0%, transparent 72%);
+    mask-image: radial-gradient(ellipse at 50% 40%, #000 0%, transparent 72%);
+  }
+  .login-card {
+    position: relative;
+    width: min(412px, 100%);
+    margin: auto;
+    padding: clamp(26px, 6vw, 40px) clamp(20px, 6vw, 36px);
+    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border: 1px solid var(--border);
+    border-radius: 26px;
+    box-shadow: var(--shadow-lg);
+    animation: cardIn .4s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .login-card.shake { animation: shake .38s ease; }
+  .brand-mark {
+    width: 54px; height: 54px; border-radius: 17px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; flex-shrink: 0;
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 55%, #8b5cf6 100%);
+    box-shadow: 0 12px 26px rgba(79,70,229,.36);
+  }
+  .login-card .brand-mark { margin: 0 auto 16px; }
+  .brand-mark.small { width: 40px; height: 40px; border-radius: 12px; box-shadow: 0 6px 16px rgba(79,70,229,.4); }
+  .login-card h1 { font-size: 24px; font-weight: 700; text-align: center; letter-spacing: .5px; color: var(--text); }
+  .login-card .sub { text-align: center; font-size: 13px; color: var(--text-3); margin: 7px 0 26px; letter-spacing: .3px; }
+  .field { margin-bottom: 15px; }
+  .field label {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    font-size: 13px; font-weight: 600; color: var(--text-2); margin-bottom: 7px;
+  }
+  .field label .opt { font-weight: 400; font-size: 12px; color: var(--text-3); }
+  .input-wrap { position: relative; display: flex; align-items: center; }
+  .input-wrap > .f-icon {
+    position: absolute; left: 13px; width: 18px; height: 18px;
+    color: var(--text-3); pointer-events: none; transition: color .2s;
+  }
+  .input-wrap input {
+    width: 100%; height: 48px; padding: 0 14px 0 40px;
+    border: 1.5px solid var(--border); border-radius: 13px;
+    background: var(--surface); color: var(--text);
+    font-size: 15px; outline: none;
+    transition: border-color .2s, box-shadow .2s, background .2s;
+  }
+  .input-wrap input::placeholder { color: var(--text-3); }
+  .input-wrap input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  .input-wrap:focus-within > .f-icon { color: var(--accent); }
+  .input-wrap input[type="password"], .input-wrap input.pwd-visible { padding-right: 48px; }
+  .eye-btn {
+    position: absolute; right: 6px; width: 36px; height: 36px;
+    border: none; background: transparent; color: var(--text-3);
+    border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: color .15s, background .15s;
+  }
+  .eye-btn:hover { color: var(--text-2); background: var(--surface-2); }
+  .eye-btn .eye-off { display: none; }
+  .eye-btn[aria-pressed="true"] .eye-open { display: none; }
+  .eye-btn[aria-pressed="true"] .eye-off { display: block; }
+  .login-error {
+    min-height: 20px; margin: 2px 0 8px;
+    font-size: 13px; font-weight: 500; color: var(--danger);
+    text-align: center; line-height: 1.5;
+  }
+  .login-error.info { color: var(--text-2); font-weight: 400; }
+  .btn-primary {
+    width: 100%; height: 48px; border: none; border-radius: 13px;
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+    color: #fff; font-size: 15px; font-weight: 600; letter-spacing: .5px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    cursor: pointer; box-shadow: 0 8px 20px rgba(79,70,229,.3);
+    transition: transform .15s, box-shadow .2s, opacity .2s;
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 11px 26px rgba(79,70,229,.4); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: .68; cursor: default; transform: none; box-shadow: none; }
+  .btn-primary.loading::before {
+    content: ""; width: 15px; height: 15px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.35); border-top-color: #fff;
+    animation: spin .8s linear infinite;
+  }
+  .btn-primary.loading .btn-arrow { display: none; }
+  .login-tip {
+    margin-top: 20px; padding-top: 16px;
+    border-top: 1px dashed var(--border);
+    display: flex; flex-direction: column; gap: 4px; align-items: center;
+    font-size: 12px; color: var(--text-3); line-height: 1.6; text-align: center;
+  }
+
+  /* ============================================================
+     聊天页整体布局
+     ============================================================ */
+  .chat-page { height: var(--app-h); background: var(--bg); }
+  .app { display: flex; height: 100%; position: relative; overflow: hidden; }
+
+  /* ---------- 侧边栏 ---------- */
+  .sidebar {
+    width: 288px; flex-shrink: 0;
+    background: var(--sidebar-bg);
+    color: var(--sidebar-text);
+    display: flex; flex-direction: column;
+    position: relative; z-index: 40;
+  }
+  .sidebar::after {
+    content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 1px;
+    background: rgba(255,255,255,.06);
+  }
+  .side-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: max(18px, env(safe-area-inset-top)) 18px 16px;
+  }
+  .side-brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .side-title { font-size: 15px; font-weight: 700; color: #fff; letter-spacing: .3px; }
+  .side-sub { font-size: 12px; color: var(--sidebar-muted); margin-top: 2px; }
+  .side-sub span { color: #a5b4fc; font-weight: 600; }
+  .sidebar .side-close { display: none; }
+  .side-sec {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 18px 8px;
+    font-size: 12px; color: var(--sidebar-muted); letter-spacing: .5px;
+  }
+  .count-pill {
+    min-width: 22px; height: 20px; padding: 0 7px; border-radius: 10px;
+    background: rgba(255,255,255,.09); color: #c7d2fe;
+    font-size: 11px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .user-list {
+    flex: 1; min-height: 0; overflow-y: auto;
+    padding: 6px 10px 12px;
+    display: flex; flex-direction: column; gap: 2px;
+    overscroll-behavior: contain;
+  }
+  .user-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px; min-height: 48px;
+    border-radius: 12px; cursor: pointer;
+    color: var(--sidebar-text);
+    position: relative;
+    transition: background .15s;
+  }
+  .user-item:hover { background: var(--sidebar-hover); }
+  .user-item.selected { background: var(--sidebar-active); box-shadow: inset 0 0 0 1px rgba(129,140,248,.35); }
+  .user-item.selected::before {
+    content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px;
+    border-radius: 0 3px 3px 0; background: #818cf8;
+  }
+  .user-item.is-me .u-name { font-weight: 600; color: #fff; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 600; font-size: 14px;
+    background: #607d8b; user-select: none;
+  }
+  .sidebar .avatar { box-shadow: 0 0 0 2px rgba(255,255,255,.08); }
+  .u-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  .badge {
+    flex-shrink: 0; font-size: 10px; font-weight: 600; line-height: 1.4;
+    padding: 2px 6px; border-radius: 6px; white-space: nowrap;
+  }
+  .badge.me-b { background: rgba(99,102,241,.28); color: #c7d2fe; }
+  .badge.admin-b { background: rgba(245,158,11,.18); color: #fbbf24; box-shadow: inset 0 0 0 1px rgba(245,158,11,.25); }
+  .badge.mute-b { background: rgba(148,163,184,.18); color: #cbd5e1; }
+  .manage-btn {
+    width: 28px; height: 28px; border-radius: 8px; border: none; flex-shrink: 0;
+    background: transparent; color: var(--sidebar-muted);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; opacity: 0; transition: opacity .15s, background .15s, color .15s;
+  }
+  .user-item:hover .manage-btn, .user-item:focus-within .manage-btn { opacity: 1; }
+  .manage-btn:hover { background: rgba(255,255,255,.12); color: #fff; }
+  .side-foot {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid rgba(255,255,255,.07);
+    background: rgba(0,0,0,.16);
+  }
+  .me-info { flex: 1; min-width: 0; }
+  .me-name { font-size: 13px; font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .me-role { font-size: 11px; color: var(--sidebar-muted); margin-top: 2px; }
+  .me-role.admin { color: #fbbf24; }
+  .icon-btn {
+    width: 38px; height: 38px; border: none; border-radius: 10px; flex-shrink: 0;
+    background: transparent; color: var(--text-2);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: background .15s, color .15s;
+  }
+  .icon-btn:hover { background: var(--surface-3); color: var(--text); }
+  .icon-btn:disabled { opacity: .4; cursor: default; }
+  .sidebar .icon-btn { color: var(--sidebar-muted); }
+  .sidebar .icon-btn:hover { background: rgba(255,255,255,.08); color: #fff; }
+  .sidebar .icon-btn.danger:hover { background: rgba(239,68,68,.18); color: #fca5a5; }
+
+  /* ---------- 主区域 ---------- */
+  .main {
+    flex: 1; min-width: 0;
+    display: flex; flex-direction: column;
+    position: relative;
+    background:
+      radial-gradient(900px 380px at 80% -10%, rgba(99,102,241,.07), transparent 65%),
+      var(--bg);
+  }
+  .chat-header {
+    position: relative; z-index: 30; flex-shrink: 0;
+    display: flex; align-items: center; gap: 12px;
+    padding: max(12px, env(safe-area-inset-top)) 20px 12px;
+    min-height: 64px;
+    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 86%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  .menu-btn { display: none; }
+  .header-info { flex: 1; min-width: 0; }
+  .header-info h2 {
+    font-size: 16px; font-weight: 700; color: var(--text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .header-sub {
+    margin-top: 2px; font-size: 12px; color: var(--text-3);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .conn-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 34px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text-2); font-size: 12px; font-weight: 500;
+    cursor: default; white-space: nowrap;
+    transition: border-color .2s, background .2s, color .2s;
+  }
+  .conn-pill.clickable { cursor: pointer; }
+  .conn-pill.clickable:hover { border-color: var(--border-strong); }
+  .conn-pill.off { border-color: rgba(229,72,77,.35); background: var(--danger-soft); color: #d92d20; }
+  .conn-pill.ing { border-color: rgba(245,158,11,.35); background: var(--warn-soft); color: #b45309; }
+  [data-theme="dark"] .conn-pill.off { color: #fca5a5; }
+  [data-theme="dark"] .conn-pill.ing { color: #fcd34d; }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    background: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,.18);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .dot.on { background: var(--ok); box-shadow: 0 0 0 3px rgba(18,183,106,.18); animation: none; }
+  .dot.off { background: var(--danger); box-shadow: 0 0 0 3px rgba(229,72,77,.18); animation: none; }
+  .btn-announce {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 36px; padding: 0 12px; border-radius: 10px;
+    border: 1px solid rgba(245,158,11,.3); background: var(--warn-soft);
+    color: #b45309; font-size: 13px; font-weight: 600; white-space: nowrap;
+    cursor: pointer; transition: filter .15s, transform .15s;
+  }
+  [data-theme="dark"] .btn-announce { color: #fcd34d; }
+  .btn-announce:hover { filter: brightness(.97); transform: translateY(-1px); }
+  #themeBtn .icon-sun { display: none; }
+  [data-theme="dark"] #themeBtn .icon-sun { display: block; }
+  [data-theme="dark"] #themeBtn .icon-moon { display: none; }
+
+  /* 私聊提示条 */
+  .prv-bar {
+    position: relative; z-index: 20; flex-shrink: 0;
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 20px;
+    background: var(--prv-soft);
+    border-bottom: 1px solid var(--prv-border);
+    color: var(--prv-text); font-size: 13px;
+  }
+  .prv-bar .prv-icon { flex-shrink: 0; display: flex; }
+  .prv-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip-btn {
+    flex-shrink: 0; height: 30px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--prv-border); background: var(--surface);
+    color: var(--prv-text); font-size: 12px; font-weight: 600;
+    cursor: pointer; transition: background .15s;
+  }
+  .chip-btn:hover { background: var(--prv-soft); }
+
+  /* ---------- 消息区 ---------- */
+  .msg-wrap { flex: 1; min-height: 0; position: relative; display: flex; }
+  .messages {
+    flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+    padding: 20px max(20px, calc((100% - 920px) / 2)) 14px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .date-line { display: flex; justify-content: center; margin: 6px 0 14px; }
+  .date-line span {
+    font-size: 11px; color: var(--text-3); font-weight: 500; letter-spacing: .5px;
+    padding: 3px 12px; border-radius: 999px;
+    background: var(--surface); background: color-mix(in srgb, var(--surface) 70%, transparent);
+    border: 1px solid var(--border);
+  }
+  .msg { display: flex; gap: 10px; margin-top: 18px; animation: msgIn .22s ease both; }
+  .msg.grouped { margin-top: 4px; }
+  .msg.mine { flex-direction: row-reverse; }
+  .m-avatar {
+    width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-weight: 600; font-size: 15px;
+    box-shadow: 0 2px 8px rgba(16,24,40,.12);
+    user-select: none;
+  }
+  .msg.grouped .m-avatar { visibility: hidden; }
+  .m-body { max-width: min(72%, 560px); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+  .msg.mine .m-body { align-items: flex-end; }
+  .m-meta {
+    display: flex; align-items: center; gap: 6px;
+    margin: 0 4px 5px; font-size: 12px; color: var(--text-3); white-space: nowrap;
+  }
+  .m-name { font-weight: 600; color: var(--text-2); max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+  .m-tag {
+    font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 5px;
+    background: var(--warn-soft); color: #b45309;
+  }
+  [data-theme="dark"] .m-tag { color: #fcd34d; }
+  .m-tag.prv { background: var(--prv-soft); color: var(--prv-text); }
+  .m-time { font-size: 11px; }
+  .m-bubble {
+    position: relative;
+    padding: 10px 14px; border-radius: 16px;
+    font-size: 14.5px; line-height: 1.55;
+    color: var(--bubble-them-text); background: var(--bubble-them);
+    border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+    white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+  }
+  .msg:not(.mine) .m-bubble { border-top-left-radius: 5px; }
+  .msg.mine .m-bubble {
+    border-top-right-radius: 5px;
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+    color: #fff; border-color: transparent;
+    box-shadow: 0 4px 12px rgba(79,70,229,.22);
+  }
+  .m-bubble.prv {
+    background: var(--prv-soft); color: var(--prv-text);
+    border: 1px dashed var(--prv-border); box-shadow: none;
+  }
+  .msg.mine .m-bubble.prv {
+    background: linear-gradient(135deg, #7c3aed 0%, #a855f7 100%);
+    color: #fff; border: 1px dashed rgba(255,255,255,.4);
+    box-shadow: 0 4px 12px rgba(124,58,237,.25);
+  }
+  .sys-line { display: flex; justify-content: center; margin: 16px 0; animation: msgIn .22s ease both; }
+  .sys-line > span {
+    display: inline-block; max-width: 90%; text-align: center;
+    font-size: 12px; line-height: 1.6; color: var(--text-3);
+    background: var(--surface); background: color-mix(in srgb, var(--surface) 72%, transparent);
+    border: 1px solid var(--border);
+    padding: 5px 13px; border-radius: 999px;
+    overflow-wrap: anywhere;
+  }
+  .sys-line.announce .ann-card {
+    display: flex; align-items: flex-start; gap: 10px;
+    width: 100%; max-width: 640px; text-align: left;
+    padding: 12px 16px; border-radius: 16px;
+    background: var(--warn-soft); border: 1px solid rgba(245,158,11,.32);
+    color: #92400e;
+    box-shadow: 0 4px 14px rgba(245,158,11,.10);
+  }
+  [data-theme="dark"] .sys-line.announce .ann-card { color: #fde68a; }
+  .sys-line.announce .ann-card > svg { flex-shrink: 0; margin-top: 2px; color: #d97706; }
+  .ann-body { min-width: 0; }
+  .ann-title { font-size: 12px; font-weight: 700; letter-spacing: .3px; margin-bottom: 3px; }
+  .ann-text { font-size: 13.5px; line-height: 1.6; font-weight: 500; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  .jump-btn {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    z-index: 15;
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 36px; padding: 0 14px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--text-2); font-size: 12.5px; font-weight: 600;
+    cursor: pointer; box-shadow: var(--shadow-md);
+    animation: fadeIn .18s ease both;
+    white-space: nowrap;
+  }
+  .jump-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* ---------- 输入区 ---------- */
+  .composer {
+    position: relative; z-index: 25; flex-shrink: 0;
+    background: var(--surface);
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border);
+    padding: 10px max(16px, calc((100% - 920px) / 2)) calc(7px + env(safe-area-inset-bottom));
+  }
+  .mute-banner {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    margin-bottom: 8px; padding: 7px 12px; border-radius: 10px;
+    background: var(--danger-soft); color: #b42318;
+    font-size: 12.5px; font-weight: 500;
+  }
+  [data-theme="dark"] .mute-banner { color: #fca5a5; }
+  .composer-inner { position: relative; display: flex; align-items: flex-end; gap: 8px; }
+  .emoji-btn { width: 40px; height: 40px; border-radius: 50%; }
+  .composer.muted .input-box { opacity: .65; }
+  .input-box {
+    flex: 1; min-width: 0;
+    display: flex; align-items: center;
+    padding: 9px 14px;
+    background: var(--surface-2);
+    border: 1.5px solid var(--border);
+    border-radius: 22px;
+    transition: border-color .2s, box-shadow .2s, background .2s;
+  }
+  .input-box:focus-within {
+    border-color: var(--accent);
+    background: var(--surface);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+  .input-box textarea {
+    display: block; width: 100%;
+    height: 22px; max-height: 120px;
+    padding: 0; margin: 0; border: none; outline: none; resize: none;
+    background: transparent; color: var(--text);
+    font-size: 14.5px; line-height: 1.5;
+    overflow-y: auto;
+  }
+  .input-box textarea::placeholder { color: var(--text-3); }
+  .input-box textarea:disabled { cursor: not-allowed; }
+  .send-btn {
+    width: 42px; height: 42px; border-radius: 50%; border: none; flex-shrink: 0;
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: 0 6px 16px rgba(79,70,229,.28);
+    transition: transform .15s, opacity .15s, box-shadow .2s;
+  }
+  .send-btn:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(79,70,229,.36); }
+  .send-btn:active { transform: scale(.94); }
+  .send-btn:disabled { opacity: .42; cursor: default; transform: none; box-shadow: none; }
+  .composer-hint {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 6px 4px 0;
+    font-size: 11px; color: var(--text-3); line-height: 1.4;
+  }
+  .composer-hint .hint-short { display: none; }
+  .char-count { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .char-count.warn { color: var(--danger); font-weight: 600; }
+
+  .emoji-panel {
+    position: absolute; left: 0; bottom: calc(100% + 10px); z-index: 50;
+    width: min(336px, calc(100vw - 28px)); max-height: 222px;
+    display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px;
+    padding: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 16px; box-shadow: var(--shadow-lg);
+    overflow-y: auto;
+    animation: popIn .16s ease both;
+  }
+  .emoji-item {
+    height: 36px; border: none; background: transparent; border-radius: 8px;
+    font-size: 20px; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .12s, transform .12s;
+  }
+  .emoji-item:hover { background: var(--surface-2); transform: scale(1.12); }
+
+  /* ============================================================
+     弹窗 / 提示
+     ============================================================ */
+  .modal-layer {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px;
+  }
+  .modal-backdrop {
+    position: absolute; inset: 0;
+    background: rgba(8,12,24,.5);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    animation: fadeIn .18s ease both;
+  }
+  .modal-card {
+    position: relative;
+    width: min(420px, 100%);
+    max-height: calc(var(--app-h) - 32px);
+    overflow-y: auto;
+    padding: 24px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; box-shadow: var(--shadow-lg);
+    animation: modalIn .22s cubic-bezier(.2,.9,.3,1.08) both;
+  }
+  .modal-card.small { width: min(360px, 100%); padding: 26px 22px 22px; text-align: center; }
+  .modal-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+  .modal-icon {
+    width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--warn-soft); color: #d97706;
+  }
+  .modal-icon.prv { background: var(--prv-soft); color: var(--prv-text); }
+  .modal-card h3 { font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.4; }
+  .modal-desc { margin-top: 3px; font-size: 12.5px; color: var(--text-3); line-height: 1.5; }
+  .modal-card textarea {
+    width: 100%; min-height: 112px; resize: vertical;
+    padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 12px;
+    background: var(--surface-2); color: var(--text);
+    font-size: 14px; line-height: 1.6; outline: none;
+    transition: border-color .2s, box-shadow .2s, background .2s;
+  }
+  .modal-card textarea:focus { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 4px var(--accent-soft); }
+  .modal-card textarea.invalid { border-color: var(--danger); box-shadow: 0 0 0 4px var(--danger-soft); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .modal-actions > * { flex: 1; height: 44px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+  .btn-soft {
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text-2); cursor: pointer; transition: background .15s;
+  }
+  .btn-soft:hover { background: var(--surface-3); }
+  .btn-danger {
+    border: none; background: var(--danger); color: #fff;
+    cursor: pointer; box-shadow: 0 6px 16px rgba(229,72,77,.25);
+    transition: filter .15s;
+  }
+  .btn-danger:hover { filter: brightness(1.05); }
+  .confirm-icon {
+    width: 52px; height: 52px; border-radius: 50%; margin: 0 auto 14px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--danger-soft); color: var(--danger);
+  }
+  .modal-card.small h3 { font-size: 17px; }
+  .confirm-desc { margin-top: 8px; font-size: 13.5px; color: var(--text-2); line-height: 1.65; overflow-wrap: anywhere; }
+  .modal-card.small .modal-actions { margin-top: 22px; }
+
+  .manage-user {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px; margin-bottom: 14px;
+    border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border);
+  }
+  .manage-user .avatar { width: 40px; height: 40px; font-size: 16px; }
+  .manage-name { font-size: 14.5px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+  .manage-status { margin-top: 2px; font-size: 12px; color: var(--text-3); }
+  .manage-actions { display: flex; flex-direction: column; gap: 8px; }
+  .manage-btn-row {
+    width: 100%; min-height: 54px; padding: 9px 14px;
+    display: flex; align-items: center; gap: 11px;
+    border: 1px solid var(--border); border-radius: 13px;
+    background: var(--surface); color: var(--text);
+    text-align: left; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .manage-btn-row:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .manage-btn-row > svg { flex-shrink: 0; color: var(--text-2); }
+  .manage-btn-row b { display: block; font-size: 14px; font-weight: 600; line-height: 1.4; }
+  .manage-btn-row small { display: block; font-size: 11.5px; font-weight: 400; color: var(--text-3); line-height: 1.45; margin-top: 1px; }
+  .manage-btn-row.danger { background: var(--danger-soft); border-color: rgba(229,72,77,.25); color: #d92d20; }
+  .manage-btn-row.danger > svg { color: var(--danger); }
+  [data-theme="dark"] .manage-btn-row.danger { color: #fca5a5; }
+
+  .toast-wrap {
+    position: fixed; top: max(18px, env(safe-area-inset-top)); left: 50%;
+    transform: translateX(-50%);
+    z-index: 200; width: min(92vw, 430px);
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    pointer-events: none;
+  }
+  .toast {
+    max-width: 100%; padding: 9px 16px; border-radius: 999px;
+    background: rgba(17,24,39,.92); color: #fff;
+    font-size: 13px; font-weight: 500; line-height: 1.5; text-align: center;
+    box-shadow: var(--shadow-lg);
+    animation: toastIn .22s ease both;
+  }
+  [data-theme="dark"] .toast { background: #e5e7eb; color: #111827; }
+  .toast.out { animation: toastOut .2s ease both; }
+
+  /* ============================================================
+     响应式
+     ============================================================ */
+  @media (hover: none) {
+    .manage-btn { opacity: .75; }
+  }
+  @media (max-width: 860px) {
+    .sidebar {
+      position: fixed; top: 0; left: 0;
+      height: var(--app-h);
+      width: min(84vw, 320px);
+      z-index: 80;
+      transform: translateX(-105%);
+      visibility: hidden;
+      transition: transform .28s cubic-bezier(.2,.8,.2,1), visibility .28s;
+      box-shadow: none;
+    }
+    .app.drawer-open .sidebar {
+      transform: translateX(0);
+      visibility: visible;
+      box-shadow: 0 0 60px rgba(0,0,0,.42);
+    }
+    .scrim {
+      position: fixed; inset: 0; z-index: 70;
+      background: rgba(8,12,24,.45);
+      -webkit-backdrop-filter: blur(2px);
+      backdrop-filter: blur(2px);
+      opacity: 0; visibility: hidden;
+      transition: opacity .25s, visibility .25s;
+    }
+    .app.drawer-open .scrim { opacity: 1; visibility: visible; }
+    .sidebar .side-close { display: inline-flex; }
+    .menu-btn { display: inline-flex; }
+    .chat-header { padding-left: 10px; padding-right: 12px; gap: 8px; }
+  }
+  @media (max-width: 640px) {
+    .login-card { border-radius: 22px; }
+    .input-wrap input { font-size: 16px; }
+    .chat-header {
+      min-height: 58px; gap: 6px;
+      padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: 10px;
+      padding-left: 8px; padding-right: 10px;
+    }
+    .header-info h2 { font-size: 15px; }
+    .header-sub { font-size: 11px; }
+    .header-actions { gap: 4px; }
+    .conn-pill { height: 32px; padding: 0 9px; font-size: 11.5px; }
+    .btn-announce { height: 34px; padding: 0 10px; }
+    .btn-announce .ann-text { display: none; }
+    .icon-btn { width: 36px; height: 36px; }
+    .messages { padding: 14px 12px 10px; }
+    .date-line { margin: 4px 0 10px; }
+    .msg { gap: 8px; margin-top: 14px; }
+    .msg.grouped { margin-top: 4px; }
+    .m-avatar { width: 34px; height: 34px; font-size: 13px; }
+    .m-body { max-width: 82%; }
+    .m-bubble { font-size: 14.5px; padding: 9px 12px; border-radius: 15px; }
+    .m-name { max-width: 120px; }
+    .sys-line { margin: 12px 0; }
+    .sys-line > span { font-size: 11.5px; }
+    .sys-line.announce .ann-card { padding: 10px 12px; border-radius: 14px; }
+    .ann-text { font-size: 13px; }
+    .prv-bar { padding: 8px 12px; font-size: 12px; gap: 6px; }
+    .chip-btn { height: 28px; padding: 0 10px; }
+    .composer { padding: 8px 10px calc(6px + env(safe-area-inset-bottom)); }
+    .composer-inner { gap: 6px; }
+    .emoji-btn { width: 36px; height: 36px; }
+    .input-box { padding: 8px 12px; border-radius: 20px; }
+    .input-box textarea { font-size: 16px; line-height: 1.5; max-height: 110px; }
+    .send-btn { width: 40px; height: 40px; }
+    .composer-hint { padding: 5px 4px 0; font-size: 10.5px; }
+    .composer-hint .hint-full { display: none; }
+    .composer-hint .hint-short { display: inline; }
+    .modal-card { padding: 20px; border-radius: 18px; }
+    .modal-card textarea { font-size: 16px; }
+    .jump-btn { bottom: 10px; }
+  }
+  @media (max-width: 380px) {
+    .sidebar { width: 86vw; }
+    .login-card h1 { font-size: 22px; }
+    .field label .opt { font-size: 11px; }
+    .header-actions { gap: 2px; }
+    .conn-pill { padding: 0 8px; }
+    .badge.admin-b { font-size: 9px; padding: 2px 4px; }
+  }
+  @media (max-height: 520px) {
+    .login-card { padding-top: 22px; padding-bottom: 22px; }
+    .login-card .brand-mark { width: 44px; height: 44px; border-radius: 14px; margin-bottom: 10px; }
+    .login-card h1 { font-size: 20px; }
+    .login-card .sub { margin-bottom: 14px; }
+    .field { margin-bottom: 10px; }
+    .input-wrap input { height: 44px; }
+    .login-tip { margin-top: 12px; padding-top: 10px; }
+  }
+
+  /* ============================================================
+     动画
+     ============================================================ */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: none; } }
+  @keyframes popIn { from { opacity: 0; transform: translateY(6px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-8px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes toastOut { to { opacity: 0; transform: translateY(-6px); } }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(3px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     登录页
+     ============================================================ -->
+<section id="loginPage" class="login-page">
+  <div class="login-card">
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+    </div>
+    <h1>多人聊天室</h1>
+    <p class="sub">在线版 · 无需安装 · 打开即聊</p>
+
+    <form id="loginForm" novalidate>
+      <div class="field">
+        <label for="nickInput">昵称</label>
+        <div class="input-wrap">
+          <svg class="f-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <input id="nickInput" maxlength="20" autocomplete="nickname" placeholder="给自己起个名字（20字以内）">
+        </div>
+      </div>
+      <div class="field">
+        <label for="roomInput">房间号</label>
+        <div class="input-wrap">
+          <svg class="f-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
+          <input id="roomInput" maxlength="12" value="8888" autocomplete="off" placeholder="填相同的房间号即可一起聊天">
+        </div>
+      </div>
+      <div class="field">
+        <label for="pwdInput">管理员密码 <span class="opt">普通聊天者请留空</span></label>
+        <div class="input-wrap">
+          <svg class="f-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <input id="pwdInput" type="password" autocomplete="off" placeholder="留空则以普通身份进入">
+          <button type="button" class="eye-btn" id="pwdToggle" aria-label="显示密码" aria-pressed="false">
+            <svg class="eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            <svg class="eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="loginError" class="login-error" role="alert"></div>
+      <button type="submit" id="loginBtn" class="btn-primary">
+        <span id="loginText">进入聊天室</span>
+        <svg class="btn-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </button>
+    </form>
+
+    <div class="login-tip">
+      <span>管理员密码请询问管理员</span>
+      <span>把网址发给朋友，填同一个房间号即可一起聊</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================
+     聊天页
+     ============================================================ -->
+<section id="chatPage" class="chat-page" hidden>
+  <div class="app">
+    <div class="scrim" id="scrim" aria-hidden="true"></div>
+
+    <aside class="sidebar" id="sidebar" aria-label="在线用户">
+      <div class="side-head">
+        <div class="side-brand">
+          <div class="brand-mark small" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          </div>
+          <div>
+            <div class="side-title">多人聊天室</div>
+            <div class="side-sub">在线版 · 房间 <span id="roomLabel">-</span></div>
+          </div>
+        </div>
+        <button type="button" class="icon-btn side-close" id="sideClose" aria-label="关闭用户列表">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="side-sec">
+        <span>在线用户</span>
+        <span class="count-pill" id="sideCountPill"><span id="userCount">0</span></span>
+      </div>
+      <div class="user-list" id="userList" role="list"></div>
+
+      <div class="side-foot">
+        <div class="avatar" id="meAvatar">-</div>
+        <div class="me-info">
+          <div class="me-name" id="myNick">-</div>
+          <div class="me-role" id="myRole">聊天者</div>
+        </div>
+        <button type="button" class="icon-btn danger" id="logoutBtn" title="退出聊天室" aria-label="退出聊天室">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="chat-header">
+        <button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="打开在线用户列表">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <div class="header-info">
+          <h2 id="chatTitle">聊天大厅</h2>
+          <div class="header-sub"><span id="headerRoom">房间 8888</span> · <span id="headerCount">0 人在线</span></div>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="conn-pill" id="connPill" title="连接状态">
+            <span class="dot" id="connDot"></span>
+            <span id="connText">连接中…</span>
+          </button>
+          <button type="button" class="btn-announce" id="announceBtn" title="发布公告" hidden>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            <span class="ann-text">发公告</span>
+          </button>
+          <button type="button" class="icon-btn" id="themeBtn" title="切换深浅色" aria-label="切换深浅色">
+            <svg class="icon-moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <svg class="icon-sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="prvBar" class="prv-bar" hidden>
+        <span class="prv-icon" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </span>
+        <span class="prv-text">正在与 <b id="prvTarget"></b> 私聊，消息只有你们俩能看到</span>
+        <button type="button" class="chip-btn" id="cancelPrv">退出私聊</button>
+      </div>
+
+      <div class="msg-wrap">
+        <div class="messages" id="msgBox" role="log" aria-live="polite"></div>
+        <button type="button" class="jump-btn" id="jumpBtn" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          <span id="jumpText">回到底部</span>
+        </button>
+      </div>
+
+      <div class="composer" id="composer">
+        <div class="mute-banner" id="muteBanner" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>你已被管理员禁言，暂时无法发言</span>
+        </div>
+        <div class="composer-inner">
+          <button type="button" class="icon-btn emoji-btn" id="emojiBtn" title="表情" aria-label="选择表情">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+          </button>
+          <div class="input-box">
+            <textarea id="msgInput" rows="1" maxlength="500" placeholder="输入消息，回车发送…" autocomplete="off" aria-label="输入消息"></textarea>
+          </div>
+          <button type="button" class="send-btn" id="sendBtn" title="发送" aria-label="发送消息" disabled>
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+          <div class="emoji-panel" id="emojiPanel" hidden role="group" aria-label="表情面板"></div>
+        </div>
+        <div class="composer-hint">
+          <span class="hint-full">回车发送 · Shift+回车换行 · 输入 /to 昵称 内容 或 @昵称 内容 可私聊</span>
+          <span class="hint-short">/to 昵称 内容 可私聊</span>
+          <span class="char-count" id="charCount" hidden></span>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ============================================================
+     弹窗：发布公告
+     ============================================================ -->
+<div class="modal-layer" id="announceModal" hidden>
+  <div class="modal-backdrop" data-close="announceModal"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="announceTitle">
+    <div class="modal-head">
+      <div class="modal-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      </div>
+      <div>
+        <h3 id="announceTitle">发布公告</h3>
+        <p class="modal-desc">公告会以醒目卡片展示给房间内的所有人</p>
+      </div>
+    </div>
+    <textarea id="announceInput" maxlength="200" rows="4" placeholder="请输入公告内容（200字以内）…"></textarea>
+    <div class="modal-actions">
+      <button type="button" class="btn-soft" data-close="announceModal">取消</button>
+      <button type="button" class="btn-primary" id="announceSend">发布公告</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     弹窗：管理用户（管理员）
+     ============================================================ -->
+<div class="modal-layer" id="manageModal" hidden>
+  <div class="modal-backdrop" data-close="manageModal"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="manageTitle">
+    <div class="modal-head">
+      <div class="modal-icon prv" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <div>
+        <h3 id="manageTitle">管理用户</h3>
+        <p class="modal-desc">管理员操作会立即生效，请谨慎使用</p>
+      </div>
+    </div>
+    <div class="manage-user">
+      <div class="avatar" id="manageAvatar">-</div>
+      <div style="min-width:0">
+        <div class="manage-name" id="manageName">-</div>
+        <div class="manage-status" id="manageStatus">当前状态：正常发言</div>
+      </div>
+    </div>
+    <div class="manage-actions">
+      <button type="button" class="manage-btn-row" id="manageMuteBtn">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        <span><b id="manageMuteText">禁言该用户</b><small id="manageMuteSub">禁止对方在房间内发言</small></span>
+      </button>
+      <button type="button" class="manage-btn-row danger" id="manageKickBtn">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="18" y1="8" x2="23" y2="13"/><line x1="23" y1="8" x2="18" y2="13"/></svg>
+        <span><b>移出聊天室</b><small>对方会立即断开并收到提示</small></span>
+      </button>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-soft" data-close="manageModal">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     弹窗：确认操作
+     ============================================================ -->
+<div class="modal-layer" id="confirmModal" hidden>
+  <div class="modal-backdrop" data-close="confirmModal"></div>
+  <div class="modal-card small" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="confirm-icon" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </div>
+    <h3 id="confirmTitle">确认操作</h3>
+    <p class="confirm-desc" id="confirmText"></p>
+    <div class="modal-actions">
+      <button type="button" class="btn-soft" id="confirmCancel" data-autofocus data-close="confirmModal">取消</button>
+      <button type="button" class="btn-danger" id="confirmOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<script src="mqtt.min.js"></script>
+<script>
+/* =========================================================
+ * 纯静态在线聊天室（界面优化 / 自适应版）
+ * 数据通道: 免费公共 MQTT Broker (WebSocket)
+ * 原功能：公聊、私聊、在线列表、公告、禁言、踢人、心跳
+ * ========================================================= */
+
+var BROKERS = [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt'
+];
+var ADMIN_PWD = '246800';          // 管理员密码（仅前端校验，与原版一致）
+var BEAT_MS = 8000;                // 心跳间隔
+var STALE_MS = 25000;              // 用户超时下线
+var MAX_LEN = 500;                 // 单条消息最大字数
+
+var S = {
+  room: '8888', nick: '', admin: false, muted: false,
+  prvTo: null, manageTarget: null,
+  client: null, brokerIdx: 0, connected: false,
+  users: {},          // nick -> {lastSeen, admin, muted}
+  joined: false,
+  connState: 'ing',
+  connGen: 0
+};
+
+var $ = function (id) { return document.getElementById(id); };
+
+var beatTimer = null, staleTimer = null, connTimeout = null;
+var unread = 0, jumping = false;
+var lastDayKey = '';
+var lastRender = { key: '', at: 0 };
+var openModals = [];
+var pendingConfirm = null;
+var lastFocus = null;
+
+var EMOJIS = [
+  '😀','😄','😁','😂','🤣','😊','😍','🥰','😘','😎','🤔','😅','😭','😢','😡','🥳',
+  '😴','🙃','😉','🤗','👍','👎','👏','🙏','💪','🤝','👌','✌️','🎉','🎁','❤️','💔',
+  '🔥','✨','🌟','💯','🍻','☕','🌈','🚀','🐶','🐱','🌸','🌙','⚡','✅','❓','😇',
+  '🤩','🥺','😤','🙌','💡','📌','🍀','🎵','😋','🤤','😜','🤓','🫡','👋','🤙','💐'
+];
+
+/* =========================================================
+ * 工具函数
+ * ========================================================= */
+function firstChar(nick) {
+  var arr = (typeof Array.from === 'function') ? Array.from(String(nick)) : String(nick).split('');
+  return (arr[0] || '?').toUpperCase();
+}
+function colorOf(nick) {
+  var colors = ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6'];
+  var h = 0;
+  nick = String(nick);
+  for (var i = 0; i < nick.length; i++) h = (h * 31 + nick.charCodeAt(i)) >>> 0;
+  return colors[h % colors.length];
+}
+function nowTime() {
+  var d = new Date();
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+function isValidNick(n) {
+  return typeof n === 'string' && n.length > 0 && n.length <= 20 && !/[\s\/\\#+|]/.test(n);
+}
+function toast(msg, ms) {
+  var wrap = $('toastWrap');
+  if (!wrap) return;
+  var t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  wrap.appendChild(t);
+  while (wrap.children.length > 3) wrap.removeChild(wrap.firstChild);
+  setTimeout(function () {
+    t.classList.add('out');
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 220);
+  }, ms || 2200);
+}
+
+/* =========================================================
+ * 主题（深浅色）
+ * ========================================================= */
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0a0f1c' : '#eef2fa');
+  try { localStorage.setItem('chat_theme', theme); } catch (e) {}
+}
+function initTheme() {
+  var saved = null;
+  try { saved = localStorage.getItem('chat_theme'); } catch (e) {}
+  if (saved !== 'light' && saved !== 'dark') {
+    saved = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  applyTheme(saved);
+}
+
+/* =========================================================
+ * 视口高度自适配（兼容手机地址栏 / 软键盘）
+ * ========================================================= */
+function syncAppHeight() {
+  var h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+  if (h > 0) document.documentElement.style.setProperty('--app-h', h + 'px');
+}
+function isNearBottom() {
+  var box = $('msgBox');
+  if (!box) return true;
+  return box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+}
+function onViewportChange() {
+  syncAppHeight();
+  if (!$('chatPage').hidden && isNearBottom()) {
+    requestAnimationFrame(function () {
+      var box = $('msgBox');
+      if (box && isNearBottom()) box.scrollTop = box.scrollHeight;
+    });
+  }
+}
+function initViewport() {
+  syncAppHeight();
+  window.addEventListener('resize', onViewportChange);
+  window.addEventListener('orientationchange', function () { setTimeout(onViewportChange, 160); });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', onViewportChange);
+    window.visualViewport.addEventListener('scroll', onViewportChange);
+  }
+}
+
+/* =========================================================
+ * 登录 / 退出
+ * ========================================================= */
+function setLoginLoading(loading) {
+  var btn = $('loginBtn');
+  btn.disabled = !!loading;
+  btn.classList.toggle('loading', !!loading);
+  $('loginText').textContent = loading ? '连接中…' : '进入聊天室';
+}
+function setLoginMessage(msg, type) {
+  var err = $('loginError');
+  err.textContent = msg || '';
+  err.className = 'login-error' + (type === 'info' ? ' info' : '');
+}
+function shakeLogin() {
+  var card = document.querySelector('.login-card');
+  if (!card) return;
+  card.classList.remove('shake');
+  void card.offsetWidth;
+  card.classList.add('shake');
+}
+function doLogin(e) {
+  if (e) e.preventDefault();
+  var nick = $('nickInput').value.trim();
+  var room = $('roomInput').value.trim();
+  var pwd = $('pwdInput').value;
+
+  if (!nick) { setLoginMessage('请输入昵称'); shakeLogin(); $('nickInput').focus(); return; }
+  if (!isValidNick(nick)) {
+    setLoginMessage('昵称不能包含空格或 / \\ # + | 等特殊字符（最多 20 字）');
+    shakeLogin(); $('nickInput').focus(); return;
+  }
+  if (!/^[A-Za-z0-9_-]{1,12}$/.test(room)) {
+    setLoginMessage('房间号只能是 1~12 位字母、数字、下划线或横线');
+    shakeLogin(); $('roomInput').focus(); return;
+  }
+  if (pwd !== '' && pwd !== ADMIN_PWD) {
+    setLoginMessage('管理员密码错误');
+    shakeLogin();
+    $('pwdInput').focus();
+    try { $('pwdInput').select(); } catch (e2) {}
+    return;
+  }
+
+  S.nick = nick;
+  S.room = room;
+  S.admin = (pwd !== '');
+  S.muted = false;
+  S.users = {};
+  S.prvTo = null;
+  S.manageTarget = null;
+  S.connected = false;
+  S.joined = false;
+
+  setLoginMessage('');
+  $('pwdInput').value = '';
+  setPwdVisible(false);
+  try {
+    localStorage.setItem('chat_nick', nick);
+    localStorage.setItem('chat_room', room);
+  } catch (e3) {}
+
+  setLoginLoading(true);
+  $('loginPage').hidden = true;
+  $('chatPage').hidden = false;
+
+  resetChatUI();
+
+  $('roomLabel').textContent = room;
+  $('headerRoom').textContent = '房间 ' + room;
+  $('chatTitle').textContent = '聊天大厅';
+  $('myNick').textContent = nick;
+  $('myRole').textContent = S.admin ? '管理员' : '聊天者';
+  $('myRole').className = 'me-role' + (S.admin ? ' admin' : '');
+  $('meAvatar').style.background = colorOf(nick);
+  $('meAvatar').textContent = firstChar(nick);
+  $('announceBtn').hidden = !S.admin;
+
+  setConnState('ing');
+  renderUsers();
+
+  connectBroker();
+}
+
+function showLogin(msg, type) {
+  cleanup(true);
+  closeAllModals();
+  closeDrawer();
+  hideEmoji();
+
+  $('chatPage').hidden = true;
+  $('loginPage').hidden = false;
+  setLoginLoading(false);
+  setLoginMessage(msg || '', type || 'error');
+
+  var card = document.querySelector('.login-card');
+  if (card) card.classList.remove('shake');
+  if (msg && type !== 'info') shakeLogin();
+
+  setTimeout(function () {
+    if (!$('nickInput').value) $('nickInput').focus();
+    else if (!$('roomInput').value) $('roomInput').focus();
+  }, 60);
+}
+
+function setPwdVisible(visible) {
+  var input = $('pwdInput');
+  var btn = $('pwdToggle');
+  if (!input || !btn) return;
+  input.type = visible ? 'text' : 'password';
+  input.classList.toggle('pwd-visible', !!visible);
+  btn.setAttribute('aria-pressed', visible ? 'true' : 'false');
+  btn.setAttribute('aria-label', visible ? '隐藏密码' : '显示密码');
+}
+
+/* =========================================================
+ * 频道名 / 连接状态
+ * ========================================================= */
+function baseTopic() { return 'wbchat/' + S.room; }
+
+function setConnState(state) {
+  S.connState = state;
+  var dot = $('connDot'), txt = $('connText'), pill = $('connPill');
+  if (!dot || !txt || !pill) return;
+  dot.className = 'dot';
+  pill.classList.remove('off', 'ing', 'clickable');
+  if (state === 'on') {
+    dot.classList.add('on');
+    txt.textContent = '已连接';
+    pill.title = '已连接到聊天服务器';
+  } else if (state === 'off') {
+    dot.classList.add('off');
+    txt.textContent = '已断开';
+    pill.classList.add('off', 'clickable');
+    pill.title = '连接已断开，点击重新连接';
+  } else {
+    pill.classList.add('ing', 'clickable');
+    txt.textContent = '连接中…';
+    pill.title = '正在连接服务器，点击可重试';
+  }
+}
+
+function publish(topic, obj) {
+  if (S.client && S.connected) {
+    try { S.client.publish(topic, JSON.stringify(obj), { qos: 0 }); } catch (e) {}
+  }
+}
+
+/* =========================================================
+ * MQTT 连接
+ * ========================================================= */
+function connectBroker() {
+  var gen = ++S.connGen;
+  var url = BROKERS[S.brokerIdx % BROKERS.length];
+  var clientId = 'wb_' + Math.random().toString(16).slice(2, 10);
+  var client;
+
+  setConnState('ing');
+
+  try {
+    client = mqtt.connect(url, {
+      clientId: clientId,
+      clean: true,
+      keepalive: 30,
+      connectTimeout: 8000,
+      reconnectPeriod: 4000
+    });
+  } catch (e) {
+    S.brokerIdx = (S.brokerIdx + 1) % BROKERS.length;
+    setTimeout(function () {
+      if (gen === S.connGen && S.nick) connectBroker();
+    }, 500);
+    return;
+  }
+
+  S.client = client;
+  var everConnected = false;
+
+  if (connTimeout) clearTimeout(connTimeout);
+  connTimeout = setTimeout(function () {
+    if (gen === S.connGen && !everConnected) {
+      setConnState('off');
+    }
+  }, 10000);
+
+  client.on('connect', function () {
+    if (gen !== S.connGen) return;
+    everConnected = true;
+    if (connTimeout) { clearTimeout(connTimeout); connTimeout = null; }
+    S.connected = true;
+    setConnState('on');
+
+    var b = baseTopic();
+    client.subscribe([
+      b + '/msg',
+      b + '/presence',
+      b + '/announce',
+      b + '/cmd',
+      b + '/u/' + S.nick
+    ], { qos: 0 });
+
+    publishPresence('join');
+    startBeat();
+
+    if (!S.joined) {
+      S.joined = true;
+      ensureDay();
+      addSysLine('已进入房间 ' + S.room + '，把网址发给朋友，填相同房间号即可一起聊');
+    } else {
+      addSysLine('连接已恢复');
+    }
+    scrollBottom(false);
+  });
+
+  client.on('message', function (topic, payload) {
+    if (gen !== S.connGen) return;
+    var m;
+    try { m = JSON.parse(payload.toString()); } catch (e) { return; }
+    if (!m || typeof m !== 'object') return;
+    var b = baseTopic();
+    if (topic === b + '/msg') onPubMsg(m);
+    else if (topic === b + '/presence') onPresence(m);
+    else if (topic === b + '/announce') onAnnounce(m);
+    else if (topic === b + '/cmd') onCmd(m);
+    else if (topic === b + '/u/' + S.nick) onPrivate(m);
+  });
+
+  var markDown = function () {
+    if (gen !== S.connGen) return;
+    S.connected = false;
+    setConnState('off');
+  };
+  client.on('close', markDown);
+  client.on('offline', markDown);
+  client.on('reconnect', function () {
+    if (gen !== S.connGen) return;
+    if (!S.connected) setConnState('ing');
+  });
+
+  client.on('error', function () {
+    if (gen !== S.connGen) return;
+    if (!everConnected) {
+      // 首次连接就失败：切换到下一个备用服务器
+      try { client.end(true); } catch (e) {}
+      S.brokerIdx = (S.brokerIdx + 1) % BROKERS.length;
+      setTimeout(function () {
+        if (gen === S.connGen && S.nick) connectBroker();
+      }, 350);
+    }
+  });
+}
+
+function manualReconnect() {
+  if (!S.nick || S.connState === 'on') return;
+  var old = S.client;
+  if (old) { try { old.end(true); } catch (e) {} }
+  S.client = null;
+  connectBroker();
+  toast('正在尝试重新连接…', 1600);
+}
+
+/* =========================================================
+ * 在线状态
+ * ========================================================= */
+function publishPresence(kind) {
+  publish(baseTopic() + '/presence', {
+    t: kind, nick: S.nick, admin: S.admin, time: Date.now()
+  });
+}
+
+function startBeat() {
+  if (beatTimer) clearInterval(beatTimer);
+  if (staleTimer) clearInterval(staleTimer);
+
+  beatTimer = setInterval(function () {
+    if (S.connected) publishPresence('beat');
+  }, BEAT_MS);
+
+  staleTimer = setInterval(function () {
+    var now = Date.now(), changed = false;
+    for (var n in S.users) {
+      if (now - S.users[n].lastSeen > STALE_MS) {
+        delete S.users[n];
+        changed = true;
+        if (S.prvTo === n) exitPrv();
+        if (S.manageTarget === n) closeModal('manageModal');
+      }
+    }
+    if (changed) renderUsers();
+  }, 5000);
+}
+
+function onPresence(m) {
+  if (!m || !m.nick) return;
+  var uid = String(m.nick);
+  if (uid === S.nick) return;
+
+  if (m.t === 'leave') {
+    if (S.users[uid]) {
+      delete S.users[uid];
+      addSysLine('用户 “' + uid + '” 离开了聊天室');
+      if (S.prvTo === uid) exitPrv();
+      if (S.manageTarget === uid) closeModal('manageModal');
+      renderUsers();
+      followIfNear();
+    }
+    return;
+  }
+
+  var prev = S.users[uid];
+  var isNew = !prev;
+  var adminChanged = !!prev && prev.admin !== !!m.admin;
+  S.users[uid] = {
+    lastSeen: Date.now(),
+    admin: !!m.admin,
+    muted: prev ? prev.muted : false
+  };
+
+  if (isNew) {
+    addSysLine('用户 “' + uid + (m.admin ? '（管理员）' : '') + '” 进入了聊天室');
+    followIfNear();
+    publishPresence('beat');     // 让新人也看到我
+    renderUsers();
+  } else if (adminChanged) {
+    renderUsers();
+  }
+}
+
+/* =========================================================
+ * 消息处理
+ * ========================================================= */
+function onPubMsg(m) {
+  if (!m.from || m.text == null) return;
+  var stick = isNearBottom();
+  renderMsg({ type: 'msg', from: String(m.from), text: String(m.text), time: m.time || nowTime() });
+  if (stick) scrollBottom(false);
+  else { unread++; updateJump(); }
+}
+
+function onPrivate(m) {
+  if (!m.from || m.text == null) return;
+  if (String(m.from) === S.nick) return;
+  var stick = isNearBottom();
+  renderMsg({ type: 'prv', from: String(m.from), text: String(m.text), time: m.time || nowTime() });
+  if (stick) scrollBottom(false);
+  else { unread++; updateJump(); }
+}
+
+function onAnnounce(m) {
+  if (!m || m.text == null) return;
+  var text = String(m.text);
+  if (!text.trim()) return;
+  var stick = isNearBottom();
+  addAnnounce(text, m.from ? String(m.from) : '');
+  if (stick) scrollBottom(false);
+  else { unread++; updateJump(); }
+}
+
+function onCmd(m) {
+  if (!m || m.target !== S.nick) return;
+  if (m.action === 'kick') {
+    cleanup(false);
+    showLogin('你已被管理员移出聊天室', 'error');
+  } else if (m.action === 'mute') {
+    setMutedUI(true);
+    addSysLine('你已被管理员禁言，暂时无法发言');
+    followIfNear();
+    toast('你已被管理员禁言');
+  } else if (m.action === 'unmute') {
+    setMutedUI(false);
+    addSysLine('你已被解除禁言，欢迎继续发言');
+    followIfNear();
+    toast('你已被解除禁言');
+  }
+}
+
+/* =========================================================
+ * 渲染
+ * ========================================================= */
+function ensureDay() {
+  var d = new Date();
+  var key = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  if (key === lastDayKey) return;
+  lastDayKey = key;
+  lastRender.key = '';
+  var wrap = document.createElement('div');
+  wrap.className = 'date-line';
+  var s = document.createElement('span');
+  s.textContent = '今天';
+  wrap.appendChild(s);
+  $('msgBox').appendChild(wrap);
+}
+
+function appendToMsg(el) { $('msgBox').appendChild(el); }
+
+function renderMsg(m) {
+  var isPrv = (m.type === 'prv');
+  var isPrvOut = (m.type === 'prv_echo');
+  var isMine = (m.type === 'msg' && m.from === S.nick) || isPrvOut;
+
+  var name, tag = '';
+  if (isPrvOut) { name = '我 → ' + m.to; tag = '私聊'; }
+  else if (isPrv) { name = m.from; tag = '私聊'; }
+  else { name = isMine ? '我' : m.from; }
+
+  var now = Date.now();
+  var key = (isMine ? 'me' : 'them') + '|' + ((isPrv || isPrvOut) ? 'p' : 'g') + '|' + m.from + '|' + (isPrvOut ? m.to : '');
+  var grouped = (key === lastRender.key) && (now - lastRender.at < 120000);
+  lastRender = { key: key, at: now };
+
+  ensureDay();
+
+  var row = document.createElement('div');
+  row.className = 'msg' + (isMine ? ' mine' : '') + (grouped ? ' grouped' : '');
+
+  var av = document.createElement('div');
+  av.className = 'm-avatar';
+  av.style.background = colorOf(isMine ? S.nick : m.from);
+  av.textContent = firstChar(isMine ? S.nick : m.from);
+  if (grouped) av.setAttribute('aria-hidden', 'true');
+
+  var body = document.createElement('div');
+  body.className = 'm-body';
+
+  if (!grouped) {
+    var meta = document.createElement('div');
+    meta.className = 'm-meta';
+
+    var nm = document.createElement('span');
+    nm.className = 'm-name';
+    nm.textContent = name;
+    meta.appendChild(nm);
+
+    if (tag) {
+      var tg = document.createElement('span');
+      tg.className = 'm-tag' + (tag === '私聊' ? ' prv' : '');
+      tg.textContent = tag;
+      meta.appendChild(tg);
+    } else if (!isMine && S.users[m.from] && S.users[m.from].admin) {
+      var ta = document.createElement('span');
+      ta.className = 'm-tag';
+      ta.textContent = '管理员';
+      meta.appendChild(ta);
+    }
+
+    var tm = document.createElement('span');
+    tm.className = 'm-time';
+    tm.textContent = m.time || nowTime();
+    meta.appendChild(tm);
+
+    body.appendChild(meta);
+  }
+
+  var bub = document.createElement('div');
+  bub.className = 'm-bubble' + ((isPrv || isPrvOut) ? ' prv' : '');
+  bub.textContent = m.text;
+  if (grouped) bub.title = m.time || '';
+
+  body.appendChild(bub);
+  row.appendChild(av);
+  row.appendChild(body);
+  appendToMsg(row);
+}
+
+function addSysLine(text) {
+  lastRender.key = '';
+  var d = document.createElement('div');
+  d.className = 'sys-line';
+  var s = document.createElement('span');
+  s.textContent = text;
+  d.appendChild(s);
+  appendToMsg(d);
+}
+
+function addAnnounce(text, from) {
+  lastRender.key = '';
+  var d = document.createElement('div');
+  d.className = 'sys-line announce';
+
+  var card = document.createElement('div');
+  card.className = 'ann-card';
+  card.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+
+  var body = document.createElement('div');
+  body.className = 'ann-body';
+  var title = document.createElement('div');
+  title.className = 'ann-title';
+  title.textContent = '管理员公告' + (from ? ' · ' + from : '');
+  var p = document.createElement('div');
+  p.className = 'ann-text';
+  p.textContent = text;
+  body.appendChild(title);
+  body.appendChild(p);
+  card.appendChild(body);
+  d.appendChild(card);
+  appendToMsg(d);
+}
+
+function scrollBottom(smooth) {
+  var box = $('msgBox');
+  if (!box) return;
+  if (smooth && box.scrollTo) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+  else box.scrollTop = box.scrollHeight;
+  unread = 0;
+  jumping = false;
+  updateJump();
+}
+
+function followIfNear() {
+  if (isNearBottom()) scrollBottom(false);
+}
+
+function updateJump() {
+  var btn = $('jumpBtn');
+  if (!btn) return;
+  if (jumping) { btn.hidden = true; return; }
+  var near = isNearBottom();
+  if (near) unread = 0;
+  if (near && unread <= 0) { btn.hidden = true; return; }
+  btn.hidden = false;
+  $('jumpText').textContent = unread > 0 ? (unread + ' 条新消息') : '回到底部';
+}
+
+function jumpToBottom() {
+  var box = $('msgBox');
+  unread = 0;
+  jumping = true;
+  $('jumpBtn').hidden = true;
+  if (box.scrollTo) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+  else box.scrollTop = box.scrollHeight;
+  setTimeout(function () { jumping = false; updateJump(); }, 480);
+}
+
+/* =========================================================
+ * 用户列表 & 私聊 & 管理
+ * ========================================================= */
+function appendBadge(parent, cls, text) {
+  var b = document.createElement('span');
+  b.className = 'badge ' + cls;
+  b.textContent = text;
+  parent.appendChild(b);
+}
+
+function renderUsers() {
+  var list = Object.keys(S.users).map(function (n) {
+    return { nick: n, admin: S.users[n].admin, muted: S.users[n].muted };
+  });
+  list.push({ nick: S.nick, admin: S.admin, muted: S.muted });
+
+  list.sort(function (a, b) {
+    if (a.admin !== b.admin) return a.admin ? -1 : 1;
+    return a.nick.localeCompare(b.nick, 'zh');
+  });
+
+  $('userCount').textContent = list.length;
+  $('headerCount').textContent = list.length + ' 人在线';
+
+  var box = $('userList');
+  box.innerHTML = '';
+
+  list.forEach(function (u) {
+    var isMe = (u.nick === S.nick);
+    var item = document.createElement('div');
+    item.className = 'user-item';
+    item.setAttribute('role', 'listitem');
+    if (isMe) item.classList.add('is-me');
+    if (!isMe && S.prvTo === u.nick) {
+      item.classList.add('selected');
+      item.title = '正在与 ' + u.nick + ' 私聊，点击可退出';
+    }
+
+    var av = document.createElement('div');
+    av.className = 'avatar';
+    av.style.background = colorOf(u.nick);
+    av.textContent = firstChar(u.nick);
+
+    var name = document.createElement('span');
+    name.className = 'u-name';
+    name.textContent = u.nick;
+
+    item.appendChild(av);
+    item.appendChild(name);
+
+    if (isMe) appendBadge(item, 'me-b', '我');
+    if (u.admin) appendBadge(item, 'admin-b', '管理员');
+    if (u.muted) appendBadge(item, 'mute-b', '禁言');
+
+    if (S.admin && !isMe && !u.admin) {
+      var mb = document.createElement('button');
+      mb.type = 'button';
+      mb.className = 'manage-btn';
+      mb.title = '管理该用户';
+      mb.setAttribute('aria-label', '管理用户 ' + u.nick);
+      mb.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>';
+      (function (nick) {
+        mb.addEventListener('click', function (e) {
+          e.stopPropagation();
+          openManage(nick);
+        });
+      })(u.nick);
+      item.appendChild(mb);
+    }
+
+    item.addEventListener('click', function () { onUserClick(u); });
+    box.appendChild(item);
+  });
+}
+
+function onUserClick(u) {
+  if (u.nick === S.nick) { closeDrawer(); return; }
+  if (S.prvTo === u.nick) exitPrv();
+  else enterPrivate(u.nick);
+  closeDrawer();
+}
+
+function enterPrivate(nick) {
+  if (!nick || nick === S.nick || !S.users[nick]) return;
+  S.prvTo = nick;
+  $('prvTarget').textContent = nick;
+  $('prvBar').hidden = false;
+  renderUsers();
+  updatePlaceholder();
+  try { $('msgInput').focus(); } catch (e) {}
+}
+
+function exitPrv() {
+  if (!S.prvTo) return;
+  S.prvTo = null;
+  $('prvBar').hidden = true;
+  $('prvTarget').textContent = '';
+  renderUsers();
+  updatePlaceholder();
+}
+
+/* ---------- 管理员操作 ---------- */
+function openManage(nick) {
+  var u = S.users[nick];
+  if (!S.admin || !u || u.admin || nick === S.nick) return;
+  S.manageTarget = nick;
+  $('manageAvatar').style.background = colorOf(nick);
+  $('manageAvatar').textContent = firstChar(nick);
+  $('manageName').textContent = nick;
+  updateManageUI(u);
+  openModal('manageModal');
+}
+
+function updateManageUI(u) {
+  var muted = !!u.muted;
+  $('manageStatus').textContent = muted ? '当前状态：已被禁言' : '当前状态：正常发言';
+  $('manageMuteBtn').dataset.action = muted ? 'unmute' : 'mute';
+  $('manageMuteText').textContent = muted ? '解除禁言' : '禁言该用户';
+  $('manageMuteSub').textContent = muted ? '恢复对方的发言权限' : '禁止对方在房间内发言';
+}
+
+function adminAction(action) {
+  var target = S.manageTarget;
+  if (!target) return;
+  var u = S.users[target];
+  if (!u) { toast('该用户已离线'); renderUsers(); return; }
+  if (!S.connected) { toast('尚未连接服务器，操作未发送'); return; }
+
+  if (action === 'mute') {
+    u.muted = true;
+    publish(baseTopic() + '/cmd', { action: 'mute', target: target, from: S.nick });
+    addSysLine('已禁言 “' + target + '”');
+    S.manageTarget = null;
+    renderUsers();
+    followIfNear();
+  } else if (action === 'unmute') {
+    u.muted = false;
+    publish(baseTopic() + '/cmd', { action: 'unmute', target: target, from: S.nick });
+    addSysLine('已解除 “' + target + '” 的禁言');
+    S.manageTarget = null;
+    renderUsers();
+    followIfNear();
+  } else if (action === 'kick') {
+    publish(baseTopic() + '/cmd', { action: 'kick', target: target, from: S.nick });
+    addSysLine('已将 “' + target + '” 移出聊天室');
+    delete S.users[target];
+    if (S.prvTo === target) exitPrv();
+    S.manageTarget = null;
+    renderUsers();
+    followIfNear();
+  }
+}
+
+/* =========================================================
+ * 输入框 / 发送
+ * ========================================================= */
+function autoGrow() {
+  var ta = $('msgInput');
+  ta.style.height = 'auto';
+  var h = Math.min(ta.scrollHeight, 120);
+  ta.style.height = Math.max(h, 22) + 'px';
+}
+
+function updatePlaceholder() {
+  var ta = $('msgInput');
+  if (S.muted) ta.placeholder = '你已被管理员禁言，暂时无法发言';
+  else if (S.prvTo) ta.placeholder = '发私聊给 “' + S.prvTo + '”（仅你们俩可见）';
+  else ta.placeholder = '输入消息，回车发送…';
+}
+
+function updateSendState() {
+  var ta = $('msgInput');
+  $('sendBtn').disabled = S.muted || !ta.value.trim();
+}
+
+function updateCharCount() {
+  var len = $('msgInput').value.length;
+  var el = $('charCount');
+  if (len >= 380) {
+    el.hidden = false;
+    el.textContent = len + ' / ' + MAX_LEN;
+    el.classList.toggle('warn', len >= 470);
+  } else {
+    el.hidden = true;
+    el.classList.remove('warn');
+  }
+}
+
+function onInputChange() {
+  autoGrow();
+  updateSendState();
+  updateCharCount();
+}
+
+function setMutedUI(m) {
+  S.muted = !!m;
+  var ta = $('msgInput');
+  ta.disabled = !!m;
+  $('muteBanner').hidden = !m;
+  $('emojiBtn').disabled = !!m;
+  $('composer').classList.toggle('muted', !!m);
+  if (m) hideEmoji();
+  updatePlaceholder();
+  updateSendState();
+}
+
+function sendMsg() {
+  if (S.muted) return;
+  var input = $('msgInput');
+  var text = input.value.trim();
+  if (!text) return;
+
+  if (!S.connected) {
+    addSysLine('尚未连接服务器，请稍候…');
+    scrollBottom(false);
+    return;
+  }
+
+  var to = S.prvTo;
+  var outgoing = text;
+
+  var m1 = /^\/to\s+(\S+)\s+([\s\S]+)$/.exec(text);
+  var m2 = /^@(\S+)\s+([\s\S]+)$/.exec(text);
+  if (m1) { to = m1[1]; outgoing = m1[2].trim(); }
+  else if (m2) { to = m2[1]; outgoing = m2[2].trim(); }
+
+  if (!outgoing) {
+    addSysLine('请输入私聊内容，例如：/to 昵称 你好');
+    scrollBottom(false);
+    return;
+  }
+
+  if (to) {
+    if (to === S.nick) {
+      addSysLine('不能给自己发私聊');
+      scrollBottom(false);
+      return;
+    }
+    if (!S.users[to]) {
+      addSysLine('用户 “' + to + '” 不在线，私聊未送达');
+      scrollBottom(false);
+      return;
+    }
+    var time = nowTime();
+    publish(baseTopic() + '/u/' + to, { from: S.nick, to: to, text: outgoing, time: time });
+    renderMsg({ type: 'prv_echo', from: S.nick, to: to, text: outgoing, time: time });
+  } else {
+    publish(baseTopic() + '/msg', { from: S.nick, text: outgoing, time: nowTime() });
+  }
+
+  input.value = '';
+  hideEmoji();
+  onInputChange();
+  scrollBottom(false);
+  try { input.focus(); } catch (e) {}
+}
+
+/* =========================================================
+ * 表情面板
+ * ========================================================= */
+function buildEmojiPanel() {
+  var panel = $('emojiPanel');
+  if (!panel) return;
+  EMOJIS.forEach(function (em) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'emoji-item';
+    b.textContent = em;
+    b.tabIndex = -1;
+    b.addEventListener('click', function () { insertAtCursor(em); });
+    panel.appendChild(b);
+  });
+}
+
+function insertAtCursor(text) {
+  var ta = $('msgInput');
+  if (ta.disabled) return;
+  var start = (ta.selectionStart == null) ? ta.value.length : ta.selectionStart;
+  var end = (ta.selectionEnd == null) ? ta.value.length : ta.selectionEnd;
+  var next = ta.value.slice(0, start) + text + ta.value.slice(end);
+  if (next.length > MAX_LEN) next = next.slice(0, MAX_LEN);
+  ta.value = next;
+  var pos = Math.min(start + text.length, MAX_LEN);
+  try { ta.setSelectionRange(pos, pos); } catch (e) {}
+  try { ta.focus(); } catch (e2) {}
+  onInputChange();
+}
+
+function toggleEmoji() {
+  if (S.muted) return;
+  var panel = $('emojiPanel');
+  if (panel.hidden) {
+    panel.hidden = false;
+    $('emojiBtn').setAttribute('aria-expanded', 'true');
+  } else {
+    hideEmoji();
+  }
+}
+function hideEmoji() {
+  var panel = $('emojiPanel');
+  if (panel && !panel.hidden) panel.hidden = true;
+  var btn = $('emojiBtn');
+  if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+/* =========================================================
+ * 弹窗
+ * ========================================================= */
+function openModal(id) {
+  var el = $(id);
+  if (!el) return;
+  if (!openModals.length) lastFocus = document.activeElement;
+  el.hidden = false;
+  if (openModals.indexOf(id) < 0) openModals.push(id);
+  hideEmoji();
+  var target = el.querySelector('[data-autofocus]') || el.querySelector('textarea, input, button');
+  if (target) {
+    setTimeout(function () {
+      try { target.focus(); } catch (e) {}
+    }, 70);
+  }
+}
+
+function closeModal(id) {
+  var el = $(id);
+  if (el) el.hidden = true;
+  openModals = openModals.filter(function (x) { return x !== id; });
+  if (id === 'confirmModal') pendingConfirm = null;
+  if (!openModals.length && lastFocus && lastFocus.focus) {
+    try { lastFocus.focus(); } catch (e) {}
+    lastFocus = null;
+  }
+}
+
+function closeAllModals() {
+  var layers = document.querySelectorAll('.modal-layer');
+  for (var i = 0; i < layers.length; i++) layers[i].hidden = true;
+  openModals = [];
+  pendingConfirm = null;
+  lastFocus = null;
+}
+
+function openConfirm(title, text, okText, onOk) {
+  $('confirmTitle').textContent = title;
+  $('confirmText').textContent = text;
+  $('confirmOk').textContent = okText || '确定';
+  pendingConfirm = onOk;
+  openModal('confirmModal');
+}
+
+function openAnnounce() {
+  if (!S.admin) return;
+  $('announceInput').value = '';
+  $('announceInput').classList.remove('invalid');
+  openModal('announceModal');
+}
+
+/* =========================================================
+ * 抽屉（移动端用户列表）
+ * ========================================================= */
+function openDrawer() {
+  var app = document.querySelector('.app');
+  if (app) app.classList.add('drawer-open');
+}
+function closeDrawer() {
+  var app = document.querySelector('.app');
+  if (app) app.classList.remove('drawer-open');
+}
+
+/* =========================================================
+ * 清理
+ * ========================================================= */
+function cleanup(silent) {
+  S.connGen++;
+  if (beatTimer) { clearInterval(beatTimer); beatTimer = null; }
+  if (staleTimer) { clearInterval(staleTimer); staleTimer = null; }
+  if (connTimeout) { clearTimeout(connTimeout); connTimeout = null; }
+
+  var c = S.client;
+  S.client = null;
+  if (c) {
+    if (!silent && S.connected) {
+      try {
+        c.publish(baseTopic() + '/presence', JSON.stringify({
+          t: 'leave', nick: S.nick, admin: S.admin, time: Date.now()
+        }), { qos: 0 });
+      } catch (e) {}
+    }
+    setTimeout(function () {
+      try { c.end(true); } catch (e) {}
+    }, silent ? 0 : 140);
+  }
+
+  S.connected = false;
+  S.users = {};
+  S.prvTo = null;
+  S.manageTarget = null;
+  S.joined = false;
+
+  $('prvBar').hidden = true;
+  $('prvTarget').textContent = '';
+  $('msgInput').disabled = false;
+}
+
+function resetChatUI() {
+  $('msgBox').innerHTML = '';
+  lastDayKey = '';
+  lastRender = { key: '', at: 0 };
+  unread = 0;
+  jumping = false;
+  updateJump();
+
+  $('prvBar').hidden = true;
+  $('prvTarget').textContent = '';
+  $('msgInput').value = '';
+  autoGrow();
+  updateCharCount();
+  setMutedUI(false);
+  hideEmoji();
+  closeAllModals();
+  closeDrawer();
+}
+
+/* =========================================================
+ * 事件绑定
+ * ========================================================= */
+function bindEvents() {
+  $('loginForm').addEventListener('submit', doLogin);
+
+  $('pwdToggle').addEventListener('click', function () {
+    setPwdVisible($('pwdInput').type === 'password');
+  });
+
+  ['nickInput', 'roomInput', 'pwdInput'].forEach(function (id) {
+    $(id).addEventListener('input', function () {
+      if ($('loginError').textContent) setLoginMessage('');
+    });
+  });
+
+  $('themeBtn').addEventListener('click', function () {
+    var cur = document.documentElement.getAttribute('data-theme');
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
+  });
+
+  $('connPill').addEventListener('click', function () {
+    if (S.connState !== 'on' && S.nick) manualReconnect();
+  });
+
+  $('announceBtn').addEventListener('click', openAnnounce);
+
+  $('menuBtn').addEventListener('click', openDrawer);
+  $('sideClose').addEventListener('click', closeDrawer);
+  $('scrim').addEventListener('click', closeDrawer);
+
+  $('logoutBtn').addEventListener('click', function () {
+    cleanup(false);
+    showLogin('已退出聊天室', 'info');
+  });
+
+  $('cancelPrv').addEventListener('click', function () {
+    exitPrv();
+    try { $('msgInput').focus(); } catch (e) {}
+  });
+
+  $('msgBox').addEventListener('scroll', function () {
+    if (!jumping) updateJump();
+  }, { passive: true });
+
+  $('jumpBtn').addEventListener('click', jumpToBottom);
+
+  $('emojiBtn').addEventListener('click', function (e) {
+    e.stopPropagation();
+    toggleEmoji();
+  });
+
+  document.addEventListener('click', function (e) {
+    var panel = $('emojiPanel');
+    if (panel.hidden) return;
+    var inner = document.querySelector('.composer-inner');
+    if (inner && !inner.contains(e.target)) hideEmoji();
+  });
+
+  $('sendBtn').addEventListener('click', sendMsg);
+
+  $('msgInput').addEventListener('input', onInputChange);
+
+  $('msgInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      sendMsg();
+    }
+  });
+
+  $('msgInput').addEventListener('blur', function () {
+    // 失焦后延迟收起表情面板，便于面板按钮响应点击
+    setTimeout(function () {
+      var panel = $('emojiPanel');
+      if (!panel || panel.hidden) return;
+      var active = document.activeElement;
+      if (active && panel.contains(active)) return;
+      if (active && active.id === 'emojiBtn') return;
+    }, 0);
+  });
+
+  // 发布公告
+  $('announceSend').addEventListener('click', function () {
+    var ta = $('announceInput');
+    var t = ta.value.trim();
+    if (!t) {
+      ta.classList.add('invalid');
+      try { ta.focus(); } catch (e) {}
+      return;
+    }
+    if (!S.connected) { toast('尚未连接服务器，请稍后重试'); return; }
+    publish(baseTopic() + '/announce', { text: t, from: S.nick, time: nowTime() });
+    closeModal('announceModal');
+  });
+  $('announceInput').addEventListener('input', function () {
+    this.classList.remove('invalid');
+  });
+  $('announceInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      $('announceSend').click();
+    }
+  });
+
+  // 管理用户弹窗
+  $('manageMuteBtn').addEventListener('click', function () {
+    var target = S.manageTarget;
+    var u = target && S.users[target];
+    if (!u) { closeModal('manageModal'); toast('该用户已离线'); return; }
+    if (!S.connected) { toast('尚未连接服务器，请稍后重试'); return; }
+    adminAction(u.muted ? 'unmute' : 'mute');
+    closeModal('manageModal');
+  });
+
+  $('manageKickBtn').addEventListener('click', function () {
+    var target = S.manageTarget;
+    var u = target && S.users[target];
+    if (!u) { closeModal('manageModal'); toast('该用户已离线'); return; }
+    if (!S.connected) { toast('尚未连接服务器，请稍后重试'); return; }
+    closeModal('manageModal');
+    openConfirm('移出聊天室', '确定要将 “' + target + '” 移出聊天室吗？对方会立即断开连接。', '移出', function () {
+      S.manageTarget = target;
+      adminAction('kick');
+    });
+  });
+
+  // 确认弹窗
+  $('confirmOk').addEventListener('click', function () {
+    var fn = pendingConfirm;
+    pendingConfirm = null;
+    closeModal('confirmModal');
+    if (typeof fn === 'function') fn();
+  });
+
+  // 通用弹窗关闭（遮罩 / 取消按钮）
+  var closers = document.querySelectorAll('[data-close]');
+  for (var i = 0; i < closers.length; i++) {
+    closers[i].addEventListener('click', function () {
+      closeModal(this.getAttribute('data-close'));
+    });
+  }
+
+  // 键盘 Esc
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (openModals.length) {
+      closeModal(openModals[openModals.length - 1]);
+      return;
+    }
+    var app = document.querySelector('.app');
+    if (app && app.classList.contains('drawer-open')) {
+      closeDrawer();
+      return;
+    }
+    var panel = $('emojiPanel');
+    if (panel && !panel.hidden) hideEmoji();
+  });
+
+  // 页面隐藏 / 关闭时通知离开
+  window.addEventListener('pagehide', function () {
+    if (!S.nick || !S.connected || !S.client) return;
+    try {
+      S.client.publish(baseTopic() + '/presence', JSON.stringify({
+        t: 'leave', nick: S.nick, admin: S.admin, time: Date.now()
+      }), { qos: 0 });
+    } catch (e) {}
+  });
+}
+
+/* =========================================================
+ * 初始化
+ * ========================================================= */
+(function init() {
+  initTheme();
+  initViewport();
+  buildEmojiPanel();
+
+  try {
+    var n = localStorage.getItem('chat_nick');
+    var r = localStorage.getItem('chat_room');
+    if (n) $('nickInput').value = n;
+    if (r) $('roomInput').value = r;
+  } catch (e) {}
+
+  bindEvents();
+})();
+</script>
+</body>
+</html>
